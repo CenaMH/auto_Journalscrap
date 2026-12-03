@@ -1,0 +1,6 @@
+{
+  "name": "سامانه پایش مرورهای نظام‌مند پزشکی",
+  "description": "سامانه خودکار پایش مجلات معتبر پزشکی، استخراج چکیده، راستی‌آزمایی تاریخ انتشار ناشر و طبقه‌بندی مرورهای نظام‌مند و سنتز شواهد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

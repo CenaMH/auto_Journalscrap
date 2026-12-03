@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-server/
+.wasmer/
+.env
+data/
+logs/
+backups/
+.playwright-cli/
+*.log
+.DS_Store
+

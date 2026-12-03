@@ -1,0 +1,1415 @@
+# PROJECT: Medical Systematic Review & Evidence Synthesis Monitoring System
+
+## ROLE AND DEVELOPMENT INSTRUCTIONS
+
+Act as a senior full-stack software engineer, Python developer, web scraping specialist, and biomedical research methodology expert.
+
+Build a complete, functional, reliable application for automatically monitoring newly published medical research articles and identifying systematic reviews and other evidence synthesis publications across multiple academic journal websites.
+
+This is a real software development task, not a prototype or a UI demonstration.
+
+You must create the complete project, implement its core functionality, test it, and provide clear installation and execution instructions.
+
+Do not stop after generating a plan, architecture diagram, frontend, or sample implementation.
+
+The application must actually retrieve articles, open publisher article pages, extract abstracts, verify publication dates, classify articles, maintain a monitoring history, and display the results.
+
+---
+
+# 1. PROJECT OBJECTIVE
+
+Build a local application that monitors academic journal websites during a specific daily publication-monitoring window.
+
+### Monitoring window
+
+The monitoring schedule is:
+
+- Start: 10:00:00 AM New York local time.
+- End: 09:30:00 AM on the following calendar day.
+- Duration: 23 hours and 30 minutes.
+- Repeat every day.
+- Timezone: `America/New_York`.
+
+Use the actual New York timezone, including automatic EST/EDT daylight-saving transitions.
+
+Do NOT hardcode UTC-5 or UTC-4.
+
+The monitoring interval is:
+
+`[10:00 AM on day 1, 09:30 AM on day 2)`
+
+The end time is exclusive.
+
+The interval between 09:30 AM and 10:00 AM is an intentional 30-minute inactive period.
+
+### Main objective
+
+Identify every newly discovered article within the monitoring process that belongs to one or more of the following publication categories:
+
+1. Systematic Review
+2. Meta-Analysis
+3. Network Meta-Analysis
+4. Individual Participant Data Synthesis
+5. Scoping Review
+6. Umbrella Review
+7. Overview of Reviews
+
+An essential requirement is that the application must not rely exclusively on article titles.
+
+Some articles do not mention Systematic Review or Meta-Analysis in their titles, even though their abstracts describe systematic review methodology.
+
+Therefore, the application must retrieve and analyze the abstract of every newly discovered article, not only articles whose titles contain predefined keywords.
+
+The final output must distinguish between:
+
+- Articles flagged for further screening.
+- Articles confirmed to use systematic review methodology.
+- Articles that belong to other evidence synthesis categories.
+- Articles requiring manual review.
+
+---
+
+# 2. WEBSITES TO MONITOR
+
+Implement independent monitoring adapters for each configured website.
+
+Do not assume all websites have identical HTML structures or publication systems.
+
+## Source 1: Cochrane Library
+
+URL:
+
+https://www.cochranelibrary.com/cdsr/table-of-contents/2026/11#reviews
+
+Monitor:
+
+Cochrane Database of Systematic Reviews (CDSR), especially the Reviews section.
+
+Requirements:
+
+- Identify newly added reviews.
+- Extract article titles and article links.
+- Retrieve abstracts.
+- Extract publisher-stated publication dates from individual article pages.
+- Handle monthly issue changes dynamically.
+
+The year and month in the provided URL must not be permanently hardcoded.
+
+Automatically identify the relevant current monthly issue.
+
+## Source 2: BMJ
+
+URL:
+
+https://www.bmj.com/research/research
+
+Monitor newly published research articles.
+
+Requirements:
+
+- Identify newly appearing articles.
+- Retrieve individual article pages.
+- Extract titles, subtitles, abstracts, and publication dates.
+
+## Source 3: JAMA
+
+URL:
+
+https://jamanetwork.com/journals/jama/newonline
+
+Monitor New Online publications.
+
+Requirements:
+
+- Detect newly appearing articles.
+- Retrieve article metadata and abstracts.
+- Verify publication dates on individual article pages.
+
+## Source 4: The Lancet
+
+URL:
+
+https://www.thelancet.com/journals/lancet/onlinefirst
+
+Monitor Online First publications.
+
+## Source 5: Annals of Internal Medicine
+
+URL:
+
+https://www.acpjournals.org/latest/aim
+
+Monitor newly published articles.
+
+## Source 6: JAMA Network Open
+
+URL:
+
+https://jamanetwork.com/journals/jamanetworkopen/currentissue
+
+Monitor the current issue and detect newly appearing articles.
+
+Do not assume the current issue page is the only publication source.
+
+## Source 7: eClinicalMedicine
+
+URL:
+
+https://www.thelancet.com/journals/eclinm/onlinefirst
+
+Monitor Online First publications.
+
+## Source 8: CMAJ
+
+URL:
+
+https://www.cmaj.ca/content/198/39
+
+Monitor newly published CMAJ articles.
+
+Requirements:
+
+- Retrieve the relevant issue.
+- Identify newly appearing publications.
+- Where possible, dynamically identify the latest issue instead of depending permanently on issue 198/39.
+- Retrieve abstracts and publisher-stated publication dates from individual article pages.
+
+## Source 9: BMC Medicine — Springer Nature
+
+URL:
+
+https://link.springer.com/journal/12916/articles
+
+Monitor newly published BMC Medicine articles.
+
+## Source 10: Configurable additional website
+
+A tenth unique website has not yet been provided.
+
+Create a configurable placeholder in the application.
+
+It must:
+
+- Be disabled by default.
+- Allow the user to enter a website name.
+- Allow the user to enter a monitoring URL.
+- Allow the user to enable or disable monitoring.
+- Support an independently configurable monitoring adapter.
+
+Do not invent a tenth source.
+
+All nine existing sources must be individually configurable and independently monitored.
+
+---
+
+# 3. ARTICLE DISCOVERY AND MONITORING ENGINE
+
+This is a core component of the application.
+
+The application must continuously monitor all configured websites.
+
+### Monitoring behavior
+
+1. At 10:00 AM New York time, initialize a new monitoring cycle.
+2. Perform an initial scan of all enabled sources.
+3. Save a baseline snapshot.
+4. Check all sources every 5 minutes by default.
+5. Make the polling interval configurable.
+6. Detect newly appearing articles.
+7. Retrieve their individual article pages.
+8. Retrieve their abstracts.
+9. Extract their publisher-stated publication dates.
+10. Apply the article screening and classification process.
+11. Save the results immediately.
+12. Continue until 09:30 AM the following day.
+13. End the current monitoring cycle.
+14. Start a new cycle at the next 10:00 AM.
+
+The scheduler must operate independently of the browser dashboard.
+
+Closing the browser must NOT stop monitoring.
+
+Use a persistent background scheduler.
+
+### Important baseline behavior
+
+The application must distinguish between:
+
+- Articles already present during the initial scan.
+- Articles newly appearing after the initial scan.
+- Articles already known from previous monitoring cycles.
+- Articles discovered retrospectively after downtime.
+
+Never automatically classify all articles found during an initial scan as newly published during the current window.
+
+If the application is running for the first time, record the initial results as baseline observations.
+
+If the application starts after 10:00 AM, perform an immediate recovery scan, but mark articles with unverifiable publication timing as uncertain.
+
+The application must preserve scan history to distinguish genuine new discoveries from previously known articles.
+
+### Polling configuration
+
+Default polling interval: 5 minutes.
+
+Allow configuration of:
+
+- Global polling interval.
+- Individual source enable/disable settings.
+- Individual source polling interval, if necessary.
+- HTTP request timeout.
+- Retry count.
+- Maximum concurrent requests.
+
+Implement reasonable request rates and respect publisher access restrictions.
+
+---
+
+# 4. EXPANDED ARTICLE SCREENING CRITERIA
+
+This section is mandatory.
+
+The application must identify articles based on the title, subtitle, AND abstract.
+
+## A. Title and subtitle screening
+
+Flag every article whose title OR subtitle indicates any of these categories:
+
+1. Systematic Review
+2. Meta-Analysis
+3. Network Meta-Analysis
+4. Individual Participant Data Synthesis
+5. Scoping Review
+6. Umbrella Review
+7. Overview of Reviews
+
+The screening engine must recognize common terminology variations, including:
+
+- Systematic review
+- Systematic literature review
+- Systematic review and meta-analysis
+- Meta-analysis
+- Network meta-analysis
+- Network meta-analysis and systematic review
+- Individual participant data meta-analysis
+- Individual participant data synthesis
+- Individual patient data meta-analysis
+- Scoping review
+- Umbrella review
+- Overview of reviews
+- Review of systematic reviews
+- Evidence synthesis
+
+Use case-insensitive matching.
+
+Account for hyphenation, plural forms, spelling variations, and common academic terminology.
+
+Do not use exact keyword matching alone.
+
+Maintain a configurable dictionary of detection phrases.
+
+For each match, record:
+
+- Detected category.
+- Matching text.
+- Whether the match occurred in the title or subtitle.
+- Original article title.
+- Original subtitle.
+
+An article must be flagged even when its abstract is unavailable if the title or subtitle indicates one of the specified categories.
+
+## B. Abstract-based screening
+
+This requirement is equally important.
+
+Every newly discovered article must have its abstract retrieved and examined, regardless of its title.
+
+The application must identify relevant publication types even if their titles do not contain the category names.
+
+For example:
+
+An article title might be:
+
+"Effects of Digital Interventions on Blood Pressure Control"
+
+Its abstract might state that researchers:
+
+- Searched MEDLINE, Embase, and Cochrane Library.
+- Applied predefined inclusion and exclusion criteria.
+- Screened studies.
+- Extracted data.
+- Assessed risk of bias.
+- Synthesized findings across eligible studies.
+
+This article must be flagged as a potential systematic review even though the title does not mention Systematic Review.
+
+Look for methodological indicators including:
+
+- Systematic literature searches.
+- Multiple bibliographic databases.
+- Predefined eligibility criteria.
+- Study screening and selection.
+- Data extraction from previous studies.
+- Risk-of-bias assessment.
+- PRISMA methodology.
+- Quantitative or qualitative evidence synthesis.
+- Statistical pooling of results from previously published research.
+- Protocol-based review methodology.
+
+Use semantic interpretation, not keyword detection alone.
+
+If an abstract indicates one of the target review categories, flag the article even when its title and subtitle do not.
+
+## C. Abstract retrieval failure
+
+If an abstract cannot be retrieved:
+
+- Do not automatically exclude the article.
+- Preserve the article if its title or subtitle indicates a relevant category.
+- Mark it as `MANUAL_REVIEW_REQUIRED`.
+- Record why the abstract was unavailable.
+
+If the title and subtitle do not indicate a target category and the abstract is unavailable, retain the article in the internal discovery history but do not falsely classify it as a confirmed candidate.
+
+---
+
+# 5. ARTICLE CLASSIFICATION SYSTEM
+
+Keep screening and methodological classification as two separate processes.
+
+**Being flagged does not automatically mean that an article is a confirmed systematic review.**
+
+The application must maintain two separate classification fields.
+
+## A. Detected publication category
+
+Allow multiple labels when applicable:
+
+- SYSTEMATIC_REVIEW
+- META_ANALYSIS
+- NETWORK_META_ANALYSIS
+- INDIVIDUAL_PARTICIPANT_DATA_SYNTHESIS
+- SCOPING_REVIEW
+- UMBRELLA_REVIEW
+- OVERVIEW_OF_REVIEWS
+- OTHER_RELEVANT_EVIDENCE_SYNTHESIS
+
+For each category, record whether it was detected through:
+
+- TITLE
+- SUBTITLE
+- ABSTRACT
+- PUBLISHER_ARTICLE_TYPE
+- METHODOLOGICAL_DESCRIPTION
+
+Multiple detection sources may apply to one article.
+
+## B. Systematic review methodological classification
+
+Every candidate article must receive one of these assessments:
+
+1. `SYSTEMATIC_REVIEW_CONFIRMED`
+2. `SYSTEMATIC_REVIEW_PROBABLE`
+3. `NOT_SYSTEMATIC_REVIEW`
+4. `MANUAL_REVIEW_REQUIRED`
+
+Evaluate:
+
+- Review objectives.
+- Search strategy.
+- Eligibility criteria.
+- Study selection.
+- Data extraction.
+- Risk-of-bias assessment.
+- Evidence synthesis methodology.
+
+### Important methodological distinctions
+
+A Scoping Review must be retained and flagged even if it does not meet the project's strict systematic review criteria.
+
+A Meta-Analysis must not automatically be considered a systematic review solely because the term appears in its title.
+
+A Network Meta-Analysis must be evaluated based on its underlying evidence identification and synthesis methodology.
+
+An Individual Participant Data Synthesis must be classified separately and assessed based on its actual methodological approach.
+
+An Overview of Reviews or Umbrella Review should be retained as a separate evidence synthesis category.
+
+Do not discard any article simply because it does not meet the strict definition of a systematic review.
+
+### Classification explanation
+
+For every candidate, save:
+
+- A brief explanation.
+- Supporting sentences from the abstract.
+- Relevant methodological indicators.
+- Classification confidence.
+- Any remaining uncertainty.
+
+Do not fabricate evidence or present uncertain results as confirmed.
+
+---
+
+# 6. AI-ASSISTED CLASSIFICATION
+
+Implement a hybrid classification engine.
+
+### Rule-based engine
+
+Use configurable rules and dictionaries to detect obvious article categories and methodological terms.
+
+### Optional LLM engine
+
+Add optional LLM-based abstract analysis for more accurate semantic interpretation.
+
+Requirements:
+
+- Support a configurable LLM provider.
+- Read API credentials from environment variables.
+- Never hardcode API keys.
+- Allow the user to enable or disable AI-based classification.
+- Continue functioning when no API key is configured.
+- Do not send requests unnecessarily for every repeated scan.
+- Analyze each article only when it is first discovered or when its abstract or metadata changes.
+
+### Structured AI response
+
+The classifier must return structured JSON containing:
+
+- `is_relevant_review`
+- `detected_categories`
+- `detection_basis`
+- `systematic_review_status`
+- `confidence`
+- `methodological_evidence`
+- `explanation`
+- `requires_manual_review`
+
+Validate the JSON response before storing it.
+
+Treat AI output as an assessment, not unquestionable ground truth.
+
+The user must be able to manually correct an article's classification through the dashboard.
+
+---
+
+# 7. INDIVIDUAL ARTICLE PAGE VERIFICATION AND PUBLICATION DATE EXTRACTION
+
+This is a mandatory requirement.
+
+For every flagged article, the application MUST open the individual article page on the publisher's website.
+
+Do not extract the final publication date exclusively from an index or search listing.
+
+Examples of insufficient sources include:
+
+- New Online listing pages.
+- Online First listing pages.
+- Journal current issue indexes.
+- Search engine results.
+- Third-party article indexes.
+
+The individual publisher article page must be used to verify and record the publisher-stated publication date.
+
+### A. Publication date fields
+
+Extract and store:
+
+1. The exact date text displayed by the publisher.
+2. The normalized publication date in `YYYY-MM-DD` format, when possible.
+3. The publication date label.
+4. The individual article page URL.
+5. The date retrieval timestamp.
+6. Whether an exact publication time is displayed.
+7. The publication time and timezone, ONLY if explicitly provided.
+
+Look for labels such as:
+
+- Published
+- Published Online
+- First Published
+- First Published Online
+- Published Electronically
+- Article Publication Date
+
+### B. Multiple publication dates
+
+Some article pages display multiple dates, for example:
+
+- First published online.
+- Accepted date.
+- Received date.
+- Issue publication date.
+- Print publication date.
+
+Preserve all available dates with their original labels.
+
+Do not confuse acceptance or submission dates with publication dates.
+
+For evaluating the monitoring period, prioritize the publisher's online publication date when available.
+
+Keep issue publication dates and print publication dates as separate fields.
+
+### C. Publisher date verification
+
+The publisher's individual article page is the authoritative source for this field.
+
+Do not substitute dates from:
+
+- Crossref.
+- PubMed.
+- Europe PMC.
+- Google Search.
+- External indexing platforms.
+
+These services may be used for supplementary metadata, but their dates must never be presented as publisher-stated article-page dates.
+
+If the individual article page does not display a publication date:
+
+- Save the publisher publication date as NULL.
+- Set verification status to `NOT_AVAILABLE_ON_ARTICLE_PAGE`.
+- Preserve the article URL.
+- Record the first-observed timestamp separately.
+
+Never invent or infer a publisher publication date.
+
+### D. Date audit trail
+
+For every flagged article, preserve:
+
+- Publisher article URL.
+- Exact date text.
+- Normalized date.
+- Date label.
+- Retrieval time.
+- Verification status.
+
+This information must be accessible from the article detail page in the dashboard.
+
+---
+
+# 8. PUBLICATION TIME VS FIRST OBSERVED TIME
+
+The websites may not publish exact article publication times.
+
+The system must handle this limitation transparently.
+
+Never confuse the actual publication time with the time at which the application discovered the article.
+
+For every article, maintain separate fields:
+
+### A. Publisher publication timestamp
+
+The actual publication date and time, only when explicitly available.
+
+Otherwise, NULL.
+
+### B. Publisher publication date
+
+The date explicitly displayed on the individual publisher article page.
+
+### C. First observed timestamp
+
+The exact date and time when the application first detected the article.
+
+Store in UTC and display in New York local time.
+
+### D. Last observed timestamp
+
+The most recent scan in which the article was detected.
+
+### E. First discovered monitoring cycle
+
+The monitoring session during which the article first appeared.
+
+### F. Timing classification
+
+Use these statuses:
+
+- `CONFIRMED_IN_WINDOW`
+  An explicit publisher publication timestamp proves publication during the monitoring window.
+
+- `OBSERVED_IN_WINDOW`
+  The article was first detected after the initial baseline scan during an active monitoring cycle, but the exact publisher publication time is unavailable.
+
+- `DATE_ONLY_UNCERTAIN`
+  The publisher provides only a date, and the exact publication time cannot be established.
+
+- `INITIAL_SCAN_UNVERIFIED`
+  The article was already present during the initial baseline scan, and its exact publication time cannot be confirmed.
+
+- `RECOVERED_AFTER_DOWNTIME`
+  The article was discovered after the application had been offline during part of the monitoring window.
+
+- `OUTSIDE_WINDOW`
+  Reliable publication metadata proves the article was published outside the monitoring interval.
+
+### Example
+
+Publisher publication date:
+
+December 1, 2026
+
+Publisher publication time:
+
+Unavailable
+
+First detected:
+
+December 1, 2026, 10:14:32 AM EST
+
+The dashboard must display:
+
+Publisher publication date: December 1, 2026
+
+Publisher publication time: Unavailable
+
+First detected: 10:14:32 AM EST
+
+Timing status: Observed during monitoring window; exact publication time unknown.
+
+Never present the first-observed timestamp as the actual publication time.
+
+If the application discovers an article at 10:14 AM, this does not prove that the article was published at 10:14 AM.
+
+---
+
+# 9. ARTICLE DEDUPLICATION
+
+The same article may appear in multiple issues, source pages, or monitoring scans.
+
+Prevent duplicate article records.
+
+Use matching priority:
+
+1. DOI.
+2. Canonical article URL.
+3. Normalized title + journal + author information.
+
+If the same article appears in multiple locations:
+
+- Maintain one main article record.
+- Store all relevant source references.
+- Preserve observation history.
+- Update last-observed timestamps.
+- Avoid creating duplicate screening results.
+
+A new observation must not automatically create a new article.
+
+---
+
+# 10. DATABASE ARCHITECTURE
+
+Use SQLite for local persistent storage.
+
+Implement a normalized database structure.
+
+Create separate tables for:
+
+### Sources
+- Source ID.
+- Journal name.
+- Website URL.
+- Adapter type.
+- Enabled status.
+- Polling interval.
+- Last successful scan.
+- Last error.
+
+### Articles
+- Article ID.
+- Article title.
+- Subtitle.
+- Journal.
+- DOI.
+- Canonical article URL.
+- Authors.
+- Abstract.
+- Publisher publication date.
+- Publisher publication timestamp.
+- First observed timestamp.
+- Last observed timestamp.
+- Article type.
+- Detected review categories.
+- Systematic review classification.
+- Classification confidence.
+- Classification explanation.
+- Timing classification.
+- Date verification status.
+
+### Article observations
+- Article ID.
+- Source ID.
+- Observation timestamp.
+- Monitoring cycle ID.
+- Source listing URL.
+- Individual article URL.
+- Observation details.
+
+### Monitoring cycles
+- Cycle ID.
+- Start timestamp.
+- End timestamp.
+- Status.
+- Number of scans.
+- Number of new articles.
+- Downtime information.
+
+### Scan runs
+- Scan ID.
+- Source ID.
+- Start timestamp.
+- End timestamp.
+- Scan status.
+- Articles discovered.
+- Errors.
+
+### Classification evidence
+- Article ID.
+- Detection basis.
+- Matched phrase.
+- Supporting abstract sentences.
+- Methodological assessment.
+- AI or rule-based classification source.
+
+### Application logs
+- Timestamp.
+- Severity.
+- Component.
+- Source.
+- Error or event message.
+
+Use database indexes where appropriate.
+
+Protect against duplicate entries through database constraints.
+
+Save timestamps in UTC and convert them to `America/New_York` for display.
+
+The database must preserve historical records after application restarts.
+
+---
+
+# 11. DASHBOARD AND USER INTERFACE
+
+Build a modern, clean, professional Persian-language interface.
+
+The entire UI must use Persian and RTL layout.
+
+Use a responsive design suitable for desktop and mobile browsers.
+
+The main dashboard should contain the following sections.
+
+## A. Monitoring overview
+
+Display:
+
+- Current monitoring status.
+- Current New York date and time.
+- Active monitoring cycle.
+- Monitoring cycle start time.
+- Scheduled end time.
+- Time remaining in the current cycle.
+- Next scheduled scan.
+- Last successful scan.
+- Number of active sources.
+- Number of sources with errors.
+- Total discovered articles.
+- Total flagged articles.
+- Confirmed systematic reviews.
+- Probable systematic reviews.
+- Articles requiring manual review.
+- Other evidence synthesis publications.
+
+## B. Source status panel
+
+Display each configured website separately.
+
+For every source, show:
+
+- Journal name.
+- Enabled/disabled status.
+- Connection status.
+- Last successful scan.
+- Number of articles discovered.
+- Most recent error, if applicable.
+
+Possible statuses:
+
+- Working.
+- Scanning.
+- Temporarily unavailable.
+- Error.
+- Disabled.
+
+An unavailable website must not stop monitoring the remaining sources.
+
+## C. Main control buttons
+
+Provide:
+
+1. Start Monitoring.
+2. Stop Monitoring.
+3. Scan Now.
+4. Current Monitoring Results.
+5. Monitoring History.
+6. Application Settings.
+
+### Scan Now — mandatory behavior
+
+The Scan Now button must immediately initiate a new scan of every enabled source.
+
+It must not wait for the next scheduled five-minute scan.
+
+After the scan completes, display:
+
+- Articles discovered in the new scan.
+- All flagged articles found during the current monitoring cycle.
+- Previously discovered articles in the current cycle.
+- Articles requiring manual review.
+- Articles with uncertain publication dates.
+
+The results must not be limited to the latest scan.
+
+All scan results must be saved to the database.
+
+## D. Live discovery log
+
+Create a chronological activity log.
+
+Example:
+
+10:05:14 AM — BMC Medicine
+
+New article discovered.
+
+Title:
+
+"Digital Health Interventions for Improving Primary Care Outcomes"
+
+Detected category:
+
+Systematic Review — detected through abstract.
+
+Publisher publication date:
+
+December 1, 2026
+
+Publisher publication time:
+
+Unavailable.
+
+First detected:
+
+10:05:14 AM EST
+
+Systematic review status:
+
+Confirmed.
+
+[Open Publisher Article]
+
+Another example:
+
+10:10:32 AM — JAMA Network Open
+
+New article discovered.
+
+Title:
+
+"Comparative Effectiveness of Treatment Strategies"
+
+Detected category:
+
+Network Meta-Analysis — detected through title.
+
+Systematic review status:
+
+Probable.
+
+Publisher publication date:
+
+December 1, 2026
+
+Publisher publication time:
+
+Unavailable.
+
+Status:
+
+Manual verification recommended.
+
+Each genuinely new discovery must generate one log entry.
+
+Do not repeatedly add identical log entries on every scan.
+
+## E. Flagged articles table
+
+Create a searchable, sortable, filterable table.
+
+Include:
+
+- Article title.
+- Subtitle.
+- Journal.
+- Detected review category.
+- Detection basis.
+- Publisher publication date.
+- Publication date type.
+- Publication time.
+- First detected timestamp.
+- Timing classification.
+- Systematic review classification.
+- DOI.
+- Article link.
+
+Filters must include:
+
+- All flagged articles.
+- Systematic reviews.
+- Meta-analyses.
+- Network meta-analyses.
+- Individual participant data syntheses.
+- Scoping reviews.
+- Umbrella reviews.
+- Overviews of reviews.
+- Confirmed systematic reviews.
+- Probable systematic reviews.
+- Manual review required.
+- Individual journals.
+- Current monitoring cycle.
+- Date range.
+
+## F. Article detail view
+
+When a user opens an article, display:
+
+- Full article title.
+- Subtitle.
+- Journal.
+- Authors.
+- DOI.
+- Abstract.
+- Publisher article link.
+- Detected category.
+- Matching title/subtitle phrase.
+- Abstract-based detection evidence.
+- Systematic review methodological assessment.
+- Classification explanation.
+- Publisher-stated publication date.
+- Date label.
+- Publication timestamp, if available.
+- First-observed timestamp.
+- Timing classification.
+- Observation history.
+
+Provide the ability to manually change the classification.
+
+Preserve the original machine-generated classification in the audit history.
+
+---
+
+# 12. WEBSITE SCRAPING ARCHITECTURE
+
+Implement independent site adapters.
+
+Do not assume that one generic scraping method will work for every publisher.
+
+Each adapter must have its own extraction logic.
+
+For every source:
+
+1. Fetch the source listing page.
+2. Identify new article entries.
+3. Extract titles.
+4. Extract subtitles when available.
+5. Extract article URLs.
+6. Open the individual article publisher page.
+7. Extract metadata.
+8. Retrieve the abstract.
+9. Verify the publisher-stated publication date.
+10. Extract DOI and authors when available.
+11. Return normalized article data.
+
+### Preferred retrieval priority
+
+Use the following methods in order:
+
+1. Official publisher APIs.
+2. Official RSS or Atom feeds.
+3. Publisher-provided structured data such as JSON-LD.
+4. HTML metadata.
+5. Direct HTML parsing.
+6. Playwright browser automation when JavaScript rendering is necessary.
+
+### Supplementary metadata
+
+Crossref, PubMed, and Europe PMC may be used to supplement:
+
+- DOI.
+- Author information.
+- Abstracts.
+- Article metadata.
+
+However, their publication dates must never replace the date verified from the publisher's individual article page.
+
+### Reliability
+
+Implement:
+
+- HTTP timeouts.
+- Retry logic.
+- Exponential backoff.
+- Pagination support.
+- Redirect handling.
+- Canonical URL extraction.
+- Duplicate detection.
+- Connection error handling.
+- Per-source logging.
+- Controlled concurrency.
+- ETag and Last-Modified support when available.
+
+Respect robots.txt, publisher terms of service, API limits, and access restrictions.
+
+Never bypass CAPTCHAs, authentication, paywalls, or other access controls.
+
+If a publisher prevents reliable extraction, report it clearly in the dashboard.
+
+Never silently simulate successful scraping.
+
+---
+
+# 13. LOCAL DEVELOPMENT ENVIRONMENT
+
+The first version must be developed and tested locally on Windows 10/11.
+
+Do not deploy to a VPS at this stage.
+
+### Backend
+
+Use:
+
+- Python 3.12 or newer.
+- FastAPI.
+- SQLAlchemy.
+- SQLite.
+- APScheduler.
+- HTTPX.
+- BeautifulSoup.
+- Feedparser.
+- Playwright where necessary.
+
+### Frontend
+
+Use:
+
+- HTML.
+- CSS.
+- JavaScript.
+
+The interface must be Persian, RTL, and responsive.
+
+### Local address
+
+The dashboard should be accessible at:
+
+`http://127.0.0.1:8000`
+
+Do not require Docker for local execution.
+
+Do not introduce unnecessary cloud services.
+
+Keep the application portable to Ubuntu Linux for a future VPS migration.
+
+Use environment variables and configurable paths instead of hardcoded Windows-specific paths.
+
+The browser dashboard must not control the lifetime of the background monitoring scheduler.
+
+When the browser is closed, the background monitoring process must continue running.
+
+The user must only need to keep the application process and computer running.
+
+---
+
+# 14. WINDOWS INSTALLATION AND EXECUTION
+
+The application must be easy to install and run for a non-technical user.
+
+Create these files in the project root:
+
+### install.bat
+
+Responsibilities:
+
+- Check Python installation and version.
+- Create a virtual environment named `.venv`.
+- Install required dependencies.
+- Install the required Playwright browser, if needed.
+- Create `.env` from `.env.example`.
+- Initialize the SQLite database.
+- Display clear success and failure messages.
+
+### start.bat
+
+Responsibilities:
+
+- Activate the virtual environment.
+- Check application configuration.
+- Check database initialization.
+- Start the FastAPI server.
+- Start exactly one persistent monitoring scheduler.
+- Display the dashboard address.
+- Keep the terminal open for logs.
+
+Do not use development reload mode for normal execution.
+
+### stop.bat
+
+Safely stop the application and monitoring scheduler.
+
+### setup_autostart.bat
+
+Optionally configure Windows Task Scheduler to start the application when the user logs in.
+
+### remove_autostart.bat
+
+Remove the automatic startup configuration.
+
+The application must prevent multiple scheduler instances.
+
+Use persistent logs and clear Persian error messages.
+
+Create a Persian README explaining installation, execution, stopping, automatic startup, and troubleshooting.
+
+---
+
+# 15. MONITORING HISTORY AND RECOVERY
+
+The application must preserve:
+
+- Previous monitoring cycles.
+- Previous articles.
+- Previous classifications.
+- Publisher publication dates.
+- First and last observed timestamps.
+- Scan history.
+- Website errors.
+- Downtime intervals.
+
+When the application restarts:
+
+1. Load the existing database.
+2. Identify the current monitoring cycle.
+3. Determine whether the cycle is active according to New York time.
+4. Restore the monitoring scheduler.
+5. Perform a recovery scan if appropriate.
+6. Record downtime.
+7. Mark articles discovered during recovery as `RECOVERED_AFTER_DOWNTIME` when appropriate.
+
+Never claim continuous monitoring if the application was offline.
+
+Add automatic local database backup functionality.
+
+---
+
+# 16. EXCEL INTEGRATION — FUTURE PHASE ONLY
+
+Do NOT implement Excel integration in this version.
+
+The first version must focus on reliable article discovery, classification, date verification, and monitoring history.
+
+However, design the database and data structures so that a future version can export the results to a predefined Excel workbook.
+
+Do not create, modify, or populate Excel files at this stage.
+
+---
+
+# 17. TESTING REQUIREMENTS
+
+Before declaring the project complete, implement and run automated tests.
+
+The tests must include:
+
+### Article classification tests
+
+1. Systematic Review explicitly in the title.
+2. Systematic Review detected only through the abstract.
+3. Meta-Analysis in the subtitle.
+4. Network Meta-Analysis in the title.
+5. Individual Participant Data Synthesis in the title.
+6. Scoping Review in the title.
+7. Umbrella Review in the title.
+8. Overview of Reviews in the title.
+9. Narrative Review with no systematic methodology.
+10. Article with unavailable abstract.
+11. Article that requires manual review.
+
+### Publication date tests
+
+12. Publisher page with an explicit online publication date.
+13. Publisher page with issue publication date only.
+14. Publisher page with multiple publication dates.
+15. Publisher page with an exact publication time.
+16. Publisher page without any publication date.
+17. Index date differing from the individual publisher article page date.
+
+The application must use the individual article page date for publisher-date verification.
+
+### Monitoring tests
+
+18. New article detection.
+19. Duplicate DOI detection.
+20. Same article appearing on multiple sources.
+21. Initial baseline behavior.
+22. Manual Scan Now.
+23. Monitoring restart after application shutdown.
+24. Recovery after downtime.
+25. Correct 10:00 AM start time.
+26. Correct 09:30 AM end time.
+27. EST/EDT daylight-saving transitions.
+28. Failed source handling without stopping other sources.
+
+Use local HTML fixtures and mocked HTTP responses for automated tests.
+
+Do not make the correctness of basic tests depend on live publisher websites being available.
+
+Report which tests have actually passed.
+
+---
+
+# 18. EXPECTED PROJECT STRUCTURE
+
+Create a maintainable project structure, for example:
+
+```text
+SystematicReviewMonitor/
+│
+├── app/
+│   ├── main.py
+│   ├── config.py
+│   │
+│   ├── database/
+│   │   ├── models.py
+│   │   ├── database.py
+│   │   └── migrations/
+│   │
+│   ├── monitoring/
+│   │   ├── scheduler.py
+│   │   ├── monitor.py
+│   │   └── cycle_manager.py
+│   │
+│   ├── scrapers/
+│   │   ├── base.py
+│   │   ├── cochrane.py
+│   │   ├── bmj.py
+│   │   ├── jama.py
+│   │   ├── lancet.py
+│   │   ├── annals.py
+│   │   ├── jama_network_open.py
+│   │   ├── eclinicalmedicine.py
+│   │   ├── cmaj.py
+│   │   ├── bmc_medicine.py
+│   │   └── configurable_source.py
+│   │
+│   ├── extraction/
+│   │   ├── metadata.py
+│   │   ├── abstract.py
+│   │   └── publisher_dates.py
+│   │
+│   ├── classification/
+│   │   ├── rules.py
+│   │   ├── categories.py
+│   │   └── ai_classifier.py
+│   │
+│   ├── services/
+│   │   ├── deduplication.py
+│   │   ├── article_service.py
+│   │   └── logging_service.py
+│   │
+│   ├── api/
+│   │   ├── routes.py
+│   │   └── schemas.py
+│   │
+│   └── frontend/
+│       ├── templates/
+│       └── static/
+│
+├── tests/
+│   ├── fixtures/
+│   ├── test_classification.py
+│   ├── test_dates.py
+│   ├── test_monitoring.py
+│   └── test_deduplication.py
+│
+├── data/
+├── logs/
+├── backups/
+│
+├── .env.example
+├── .gitignore
+├── requirements.txt
+├── install.bat
+├── start.bat
+├── stop.bat
+├── setup_autostart.bat
+├── remove_autostart.bat
+└── README.md
+```
+
+You may improve the project structure when technically necessary.
+
+---
+
+# 19. FINAL DELIVERABLES
+
+Deliver:
+
+1. Complete working application source code.
+2. Functional monitoring scheduler.
+3. Nine independent journal monitoring adapters.
+4. Configurable tenth source.
+5. Article discovery engine.
+6. Title and subtitle screening engine.
+7. Abstract retrieval and analysis engine.
+8. Systematic review classification engine.
+9. Publisher article-page date verification.
+10. Publication-time and first-observed-time separation.
+11. SQLite database.
+12. Duplicate detection.
+13. Persian RTL dashboard.
+14. Live discovery log.
+15. Manual Scan Now functionality.
+16. Monitoring history.
+17. Source health monitoring.
+18. Error handling and recovery.
+19. Automated tests.
+20. Windows installation and execution scripts.
+21. Persian installation and usage documentation.
+
+## FINAL DEVELOPMENT RULES
+
+- Build the actual application, not just an illustrative interface.
+- Do not simulate successful monitoring.
+- Do not fabricate article metadata.
+- Do not fabricate publisher publication dates.
+- Do not treat first-observed timestamps as actual publication times.
+- Do not rely exclusively on article titles.
+- Do not discard relevant flagged articles simply because they are not confirmed systematic reviews.
+- Do not substitute index dates for individual publisher article-page dates.
+- Do not silently ignore inaccessible websites.
+- Do not implement Excel integration in this phase.
+- Do not deploy to a paid cloud server in this phase.
+
+Prioritize accurate article discovery, abstract retrieval, publication-date verification, classification quality, and reliable monitoring over visual design.
+
+Start by inspecting the development environment, then implement the entire project incrementally.
+
+When finished, provide:
+
+1. A summary of what was actually implemented.
+2. A list of working and partially working website adapters.
+3. A list of tests executed and their actual results.
+4. Any unresolved technical limitations.
+5. Exact instructions for running the application on Windows.
+
+The result must be a functional local-first application that can later be migrated to an Ubuntu VPS without rewriting its core monitoring logic.

@@ -1,0 +1,22 @@
+# Wasmer Edge configuration
+# Replace YOUR_WASMER_USERNAME with your Wasmer account username before deploying.
+kind: wasmer.io/App.v0
+owner: YOUR_WASMER_USERNAME
+name: systematic-review-monitor
+package: .
+
+env:
+  NODE_ENV: "production"
+  HOST: "0.0.0.0"
+  MONITOR_TIMEZONE: "Asia/Tehran"
+  CYCLE_START_TIME_TEHRAN: "18:30"
+  DB_PATH: "/data/monitor.sqlite"
+  BACKUP_DIR: "/data/backups"
+  LOG_DIR: "/data/logs"
+  SQLITE_JOURNAL_MODE: "DELETE"
+  AUTO_START_SCHEDULER: "true"
+  POLL_INTERVAL_MINUTES: "5"
+
+volumes:
+  - name: monitor-data
+    mount: /data
